@@ -206,7 +206,11 @@
       document.getElementById('locationField').style.display = isLeave ? 'none' : 'block';
     }
 
+        let isSubmitting = false; // เพิ่มตัวแปรล็อกการกดซ้ำ
+
     async function submitForm() {
+      if (isSubmitting) return; // ถ้ากำลังส่งอยู่ ให้ข้ามทันที ไม่ทำซ้ำ
+
       const empId = document.getElementById('empId').value.trim();
       const type = document.getElementById('type').value;
       const location = document.getElementById('location').value;
@@ -220,6 +224,7 @@
       if (!base64Image) { alert("กรุณากดเปิดกล้องและถ่ายรูปยืนยัน"); return; }
       if (isLeave && (!leaveDates || !reason)) { alert("กรุณาระบุวันที่ขอลาและเหตุผล"); return; }
 
+      isSubmitting = true; // ล็อกสถานะว่ากำลังส่งข้อมูล
       btn.disabled = true;
       btn.innerText = "⏳ กำลังบันทึก...";
 
@@ -243,7 +248,7 @@
         if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
             try {
-                                          const msgs = [{ type: 'text', text: res.lineText }];
+              const msgs = [{ type: 'text', text: res.lineText }];
               if (res.imageUrl) {
                 msgs.push({
                   type: 'image',
@@ -253,10 +258,7 @@
               }
               await liff.sendMessages(msgs);
               liff.closeWindow();
-
-
-              await liff.sendMessages(msgs);
-              liff.closeWindow();
+              return; // จบการทำงานทันทีหลังปิดหน้าต่าง
             } catch (err) {
               alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
@@ -274,10 +276,12 @@
       } catch (err) {
         status.innerText = "❌ เกิดข้อผิดพลาดในการบันทึก: " + err.message;
       } finally {
+        isSubmitting = false; // ปลดล็อกเมื่อเสร็จสิ้น
         btn.disabled = false;
         btn.innerText = "บันทึกข้อมูล";
       }
     }
+
   </script>
 </body>
 </html>
