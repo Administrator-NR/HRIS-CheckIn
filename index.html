@@ -243,10 +243,14 @@
         if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
             try {
-              const msgs = [{ type: 'text', text: res.lineText }];
+                            let finalMsg = res.lineText;
               if (res.imageUrl) {
-                msgs.push({ type: 'image', originalContentUrl: res.imageUrl, previewImageUrl: res.imageUrl });
+                finalMsg += "\n🖼️ รูปถ่ายยืนยัน: " + res.imageUrl;
               }
+              const msgs = [{ type: 'text', text: finalMsg }];
+              await liff.sendMessages(msgs);
+              liff.closeWindow();
+
               await liff.sendMessages(msgs);
               liff.closeWindow();
             } catch (err) {
