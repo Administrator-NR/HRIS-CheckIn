@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบเช็คอิน / แจ้งลางาน</title>
-  <script src="https://static.line-scdn.net/edge/2/sdk.js"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
@@ -170,8 +170,7 @@
         alert("ไม่สามารถเปิดกล้องได้ กรุณากด 'อนุญาต (Allow)' สิทธิ์กล้องของแอป LINE ในตั้งค่ามือถือครับ");
       }
     }
-
-    function takeSnapshot() {
+        function takeSnapshot() {
       const video = document.getElementById('video');
       const canvas = document.getElementById('canvas');
       const preview = document.getElementById('preview');
@@ -192,7 +191,9 @@
       preview.src = base64Image;
       preview.style.display = 'block';
 
-      if (cameraStream) cameraStream.getTracks().forEach(function(t) { t.stop(); });
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(function(t) { t.stop(); });
+      }
       video.style.display = 'none';
       snapBtn.style.display = 'none';
       retakeBtn.style.display = 'block';
@@ -241,3 +242,34 @@
 
         if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
+            try {
+              const msgs = [{ type: 'text', text: res.lineText }];
+              if (res.imageUrl) {
+                msgs.push({ type: 'image', originalContentUrl: res.imageUrl, previewImageUrl: res.imageUrl });
+              }
+              await liff.sendMessages(msgs);
+              liff.closeWindow();
+            } catch (err) {
+              alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
+            }
+          }
+          document.getElementById('empId').value = "";
+          document.getElementById('empNameDisplay').style.display = 'none';
+          document.getElementById('leaveDates').value = "";
+          document.getElementById('reason').value = "";
+          document.getElementById('preview').style.display = 'none';
+          document.getElementById('retakeBtn').style.display = 'none';
+          document.getElementById('openCamBtn').style.display = 'block';
+          base64Image = "";
+          isValidEmp = false;
+        }
+      } catch (err) {
+        status.innerText = "❌ เกิดข้อผิดพลาดในการบันทึก: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "บันทึกข้อมูล";
+      }
+    }
+  </script>
+</body>
+</html>
