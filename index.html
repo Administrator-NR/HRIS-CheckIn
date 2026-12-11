@@ -4,11 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบเช็คอิน / แจ้งลางาน</title>
-  <script>
-    var s = document.createElement('script');
-    s.src = 'https://static.' + 'line-scdn.net/liff/edge/2/sdk.js';
-    document.head.appendChild(s);
-  </script>
+  <script src="https://static.line-scdn.net/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
@@ -79,17 +75,15 @@
     let currentLng = "";
     let cameraStream = null;
 
-    window.onload = function() {
+    window.onload = async function() {
       getGPSLocation();
-      setTimeout(async function() {
-        try {
-          if (typeof liff !== 'undefined') {
-            await liff.init({ liffId: MY_LIFF_ID });
-          }
-        } catch (err) {
-          console.error('LIFF Init failed', err);
+      try {
+        if (typeof liff !== 'undefined') {
+          await liff.init({ liffId: MY_LIFF_ID });
         }
-      }, 600);
+      } catch (err) {
+        console.error('LIFF Init failed', err);
+      }
     };
 
     function getGPSLocation() {
@@ -130,7 +124,7 @@
         display.innerText = '⏳ กำลังตรวจสอบรหัสพนักงาน...';
 
         try {
-          const response = await fetch(`${GAS_URL}?action=checkEmp&empId=${empId}`);
+          const response = await fetch(GAS_URL + '?action=checkEmp&empId=' + empId);
           const res = await response.json();
           if (res && res.found) {
             isValidEmp = true;
@@ -147,7 +141,7 @@
           isValidEmp = false;
           display.style.backgroundColor = '#ffebee';
           display.style.color = '#d32f2f';
-          display.innerText = '❌ เชื่อมต่อล้มเหลว';
+          display.innerText = '❌ เชื่อมต่อล้มเหลว (เช็ก GAS_URL)';
         }
       } else {
         isValidEmp = false;
@@ -163,7 +157,7 @@
       const retakeBtn = document.getElementById('retakeBtn');
 
       try {
-        if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+        if (cameraStream) cameraStream.getTracks().forEach(function(t) { t.stop(); });
         cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
         video.srcObject = cameraStream;
         video.style.display = 'block';
@@ -198,7 +192,7 @@
       preview.src = base64Image;
       preview.style.display = 'block';
 
-      if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+      if (cameraStream) cameraStream.getTracks().forEach(function(t) { t.stop(); });
       video.style.display = 'none';
       snapBtn.style.display = 'none';
       retakeBtn.style.display = 'block';
@@ -231,11 +225,19 @@
       try {
         const response = await fetch(GAS_URL, {
           method: 'POST',
-          body: JSON.stringify({ empId, type, location, lat: currentLat, lng: currentLng, leaveDates, reason, image: base64Image })
+          body: JSON.stringify({
+            empId: empId,
+            type: type,
+            location: location,
+            lat: currentLat,
+            lng: currentLng,
+            leaveDates: leaveDates,
+            reason: reason,
+            image: base64Image
+          })
         });
         const res = await response.json();
         status.innerText = res.message;
 
         if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
-            try {
