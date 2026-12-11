@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบเช็คอิน / แจ้งลางาน</title>
+  <script>
+    var s = document.createElement('script');
+    s.src = 'https://static.' + 'line-scdn.net/liff/edge/2/sdk.js';
+    document.head.appendChild(s);
+  </script>
+  <style>
+    body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
+    input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
+    button { background-color: #06C755; color: white; border: none; font-weight: bold; cursor: pointer; }
+    button:disabled { background-color: #ccc; }
+    .cam-btn { background-color: #007bff; margin-top: 5px; }
+    .retake-btn { background-color: #ff9800; margin-top: 5px; }
+    #video, #preview { width: 100%; margin-top: 10px; border-radius: 8px; display: none; background: #000; }
+    #video { transform: scaleX(-1); }
+    #leaveFields { display: none; background-color: #f9f9f9; padding: 12px; border-radius: 8px; margin: 8px 0; border: 1px solid #e0e0e0; }
+    #empNameDisplay { font-weight: bold; margin: 5px 0 12px 0; padding: 10px; border-radius: 5px; background-color: #eef9f1; color: #06C755; display: none; }
+    #gpsStatus { font-size: 13px; color: #555; margin-bottom: 10px; padding: 8px; background: #f0f4f8; border-radius: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>📸 เช็คอิน / แจ้งลางาน</h2>
+  
+  <div id="gpsStatus" onclick="getGPSLocation()">📍 กำลังค้นหาพิกัด GPS... (แตะเพื่อรีเฟรช)</div>
+
+  <label>รหัสพนักงาน (6 หลัก):</label>
+  <input type="text" id="empId" maxlength="6" inputmode="numeric" placeholder="กรอกรหัสพนักงาน 6 หลัก" oninput="verifyEmpId()">
+  <div id="empNameDisplay"></div>
+
+  <label>ประเภทรายการ:</label>
+  <select id="type" onchange="toggleFields()">
+    <option value="เข้างาน">🟢 เข้างาน</option>
+    <option value="ออกงาน">🔴 ออกงาน</option>
+    <option value="ลาป่วย">🤒 ลาป่วย</option>
+    <option value="ลากิจ">📝 ลากิจ</option>
+    <option value="ขอพักร้อน">🏖️ ขอพักร้อน</option>
+  </select>
+
+  <div id="locationField">
+    <label>สถานที่ปฏิบัติงาน:</label>
+    <select id="location">
+      <option value="สำนักงานใหญ่">🏢 สำนักงานใหญ่</option>
+      <option value="สาขารามอินทรา">🏪 สาขารามอินทรา</option>
+      <option value="นอกสถานที่">🚗 นอกสถานที่</option>
+    </select>
+  </div>
+
+  <div id="leaveFields">
+    <label>วันที่ขอลา (เช่น 12/12/2026):</label>
+    <input type="text" id="leaveDates" placeholder="ระบุวันที่ต้องการลา">
+    <label>เหตุผลการลา:</label>
+    <textarea id="reason" rows="2" placeholder="ระบุเหตุผลการลา"></textarea>
+  </div>
+
+  <label>ถ่ายรูปยืนยัน (ถ่ายสดจากกล้อง):</label>
+  <button type="button" id="openCamBtn" class="cam-btn" onclick="startCamera()">📷 เปิดกล้องถ่ายรูป</button>
+  <video id="video" autoplay playsinline></video>
+  <button type="button" id="snapBtn" class="cam-btn" style="display:none; background-color:#e91e63;" onclick="takeSnapshot()">📸 กดชัตเตอร์ถ่ายรูป</button>
+  
+  <canvas id="canvas" style="display:none;"></canvas>
+  <img id="preview">
+  <button type="button" id="retakeBtn" class="retake-btn" style="display:none;" onclick="startCamera()">🔄 ถ่ายใหม่</button>
+
+  <button id="submitBtn" onclick="submitForm()" style="margin-top: 20px;">บันทึกข้อมูล</button>
+  <p id="status"></p>
+
+  <script>
+    const MY_LIFF_ID = '2013118743-Xkd4304Y';
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxAGO_jIuiofEGBenBhjv4geDeUAhZQBUmUDRmAANb_ja47aWj-Bt_NGQro5kj1xci0/exec';
+
+    let base64Image = "";
+    let isValidEmp = false;
+    let currentLat = "";
+    let currentLng = "";
+    let cameraStream = null;
+
+    window.onload = function() {
+      getGPSLocation();
+      setTimeout(async function() {
+        try {
+          if (typeof liff !== 'undefined') {
+            await liff.init({ liffId: MY_LIFF_ID });
+          }
+        } catch (err) {
+          console.error('LIFF Init failed', err);
+        }
+      }, 600);
+    };
+
+    function getGPSLocation() {
+      const gpsStatus = document.getElementById('gpsStatus');
+      gpsStatus.innerHTML = "⏳ กำลังค้นหาพิกัด...";
+      gpsStatus.style.backgroundColor = "#f0f4f8";
+      gpsStatus.style.color = "#555";
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          function(pos) {
+            currentLat = pos.coords.latitude;
+            currentLng = pos.coords.longitude;
+            gpsStatus.innerHTML = "✅ จับพิกัดสำเร็จ (" + currentLat.toFixed(5) + ", " + currentLng.toFixed(5) + ")";
+            gpsStatus.style.backgroundColor = "#eef9f1";
+            gpsStatus.style.color = "#06C755";
+          },
+          function(err) {
+            gpsStatus.innerHTML = "⚠️ ไม่พบสัญญาณ GPS (แตะเพื่อลองใหม่)";
+            gpsStatus.style.backgroundColor = "#fff3e0";
+            gpsStatus.style.color = "#e65100";
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        );
+      } else {
+        gpsStatus.innerText = "❌ อุปกรณ์ไม่รองรับ GPS";
+      }
+    }
+
+    async function verifyEmpId() {
+      const empId = document.getElementById('empId').value.trim();
+      const display = document.getElementById('empNameDisplay');
+      
+      if (empId.length === 6) {
+        display.style.display = 'block';
+        display.style.backgroundColor = '#f0f0f0';
+        display.style.color = '#666';
+        display.innerText = '⏳ กำลังตรวจสอบรหัสพนักงาน...';
+
+        try {
+          const response = await fetch(`${GAS_URL}?action=checkEmp&empId=${empId}`);
+          const res = await response.json();
+          if (res && res.found) {
+            isValidEmp = true;
+            display.style.backgroundColor = '#eef9f1';
+            display.style.color = '#06C755';
+            display.innerText = '👤 พนักงาน: ' + res.name;
+          } else {
+            isValidEmp = false;
+            display.style.backgroundColor = '#ffebee';
+            display.style.color = '#d32f2f';
+            display.innerText = res && res.error ? '❌ ' + res.error : '❌ ไม่พบรหัสพนักงานนี้';
+          }
+        } catch (err) {
+          isValidEmp = false;
+          display.style.backgroundColor = '#ffebee';
+          display.style.color = '#d32f2f';
+          display.innerText = '❌ เชื่อมต่อล้มเหลว';
+        }
+      } else {
+        isValidEmp = false;
+        display.style.display = 'none';
+      }
+    }
+
+    async function startCamera() {
+      const video = document.getElementById('video');
+      const snapBtn = document.getElementById('snapBtn');
+      const openCamBtn = document.getElementById('openCamBtn');
+      const preview = document.getElementById('preview');
+      const retakeBtn = document.getElementById('retakeBtn');
+
+      try {
+        if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        video.srcObject = cameraStream;
+        video.style.display = 'block';
+        snapBtn.style.display = 'block';
+        openCamBtn.style.display = 'none';
+        preview.style.display = 'none';
+        retakeBtn.style.display = 'none';
+        base64Image = "";
+      } catch (err) {
+        alert("ไม่สามารถเปิดกล้องได้ กรุณากด 'อนุญาต (Allow)' สิทธิ์กล้องของแอป LINE ในตั้งค่ามือถือครับ");
+      }
+    }
+
+    function takeSnapshot() {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      const preview = document.getElementById('preview');
+      const snapBtn = document.getElementById('snapBtn');
+      const retakeBtn = document.getElementById('retakeBtn');
+
+      const maxWidth = 800;
+      const scale = maxWidth / video.videoWidth;
+      canvas.width = maxWidth;
+      canvas.height = video.videoHeight * scale;
+
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      base64Image = canvas.toDataURL('image/jpeg', 0.8);
+      preview.src = base64Image;
+      preview.style.display = 'block';
+
+      if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+      video.style.display = 'none';
+      snapBtn.style.display = 'none';
+      retakeBtn.style.display = 'block';
+    }
+
+    function toggleFields() {
+      const type = document.getElementById('type').value;
+      const isLeave = type.includes('ลา') || type.includes('พักร้อน');
+      document.getElementById('leaveFields').style.display = isLeave ? 'block' : 'none';
+      document.getElementById('locationField').style.display = isLeave ? 'none' : 'block';
+    }
+
+    async function submitForm() {
+      const empId = document.getElementById('empId').value.trim();
+      const type = document.getElementById('type').value;
+      const location = document.getElementById('location').value;
+      const leaveDates = document.getElementById('leaveDates').value;
+      const reason = document.getElementById('reason').value;
+      const btn = document.getElementById('submitBtn');
+      const status = document.getElementById('status');
+      const isLeave = type.includes('ลา') || type.includes('พักร้อน');
+
+      if (!isValidEmp) { alert("กรุณากรอกรหัสพนักงาน 6 หลักให้ถูกต้อง"); return; }
+      if (!base64Image) { alert("กรุณากดเปิดกล้องและถ่ายรูปยืนยัน"); return; }
+      if (isLeave && (!leaveDates || !reason)) { alert("กรุณาระบุวันที่ขอลาและเหตุผล"); return; }
+
+      btn.disabled = true;
+      btn.innerText = "⏳ กำลังบันทึก...";
+
+      try {
+        const response = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({ empId, type, location, lat: currentLat, lng: currentLng, leaveDates, reason, image: base64Image })
+        });
+        const res = await response.json();
+        status.innerText = res.message;
+
+        if (res.status === 'success') {
+          if (typeof liff !== 'undefined' && liff.isInClient()) {
+            try {
