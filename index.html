@@ -52,17 +52,17 @@
     <label>เหตุผลการลา:</label>
     <textarea id="reason" rows="2" placeholder="ระบุเหตุผลการลา"></textarea>
   </div>
-
-  <label>ถ่ายรูปยืนยัน (ถ่ายสดจากกล้อง):</label>
-  <button type="button" id="openCamBtn" class="cam-btn" onclick="startCamera()">📷 เปิดกล้องถ่ายรูป</button>
-  <video id="video" autoplay playsinline></video>
-  <button type="button" id="snapBtn" class="cam-btn" style="display:none; background-color:#e91e63;" onclick="takeSnapshot()">📸 กดชัตเตอร์ถ่ายรูป</button>
-  
-  <canvas id="canvas" style="display:none;"></canvas>
-  <img id="preview">
-  <button type="button" id="retakeBtn" class="retake-btn" style="display:none;" onclick="startCamera()">🔄 ถ่ายใหม่</button>
-
-  <button id="submitBtn" onclick="submitForm()" style="margin-top: 20px;">บันทึกข้อมูล</button>
+  <div id="cameraSection">
+    <label>ถ่ายรูปยืนยัน (ถ่ายสดจากกล้อง):</label>
+    <button type="button" id="openCamBtn" class="cam-btn" onclick="startCamera()">📷 เปิดกล้องถ่ายรูป</button>
+    <video id="video" autoplay playsinline></video>
+    <button type="button" id="snapBtn" class="cam-btn" style="display:none; background-color:#e91e63;" onclick="takeSnapshot()">📸 กดชัตเตอร์ถ่ายรูป</button>
+    
+    <canvas id="canvas" style="display:none;"></canvas>
+    <img id="preview">
+    <button type="button" id="retakeBtn" class="retake-btn" style="display:none;" onclick="startCamera()">🔄 ถ่ายใหม่</button>
+  </div>
+    <button id="submitBtn" onclick="submitForm()" style="margin-top: 20px;">บันทึกข้อมูล</button>
   <p id="status"></p>
 
   <script>
@@ -198,18 +198,18 @@
       snapBtn.style.display = 'none';
       retakeBtn.style.display = 'block';
     }
-
-    function toggleFields() {
+     function toggleFields() {
       const type = document.getElementById('type').value;
       const isLeave = type.includes('ลา') || type.includes('พักร้อน');
       document.getElementById('leaveFields').style.display = isLeave ? 'block' : 'none';
       document.getElementById('locationField').style.display = isLeave ? 'none' : 'block';
+      document.getElementById('cameraSection').style.display = isLeave ? 'none' : 'block';
     }
 
-        let isSubmitting = false; // เพิ่มตัวแปรล็อกการกดซ้ำ
+    let isSubmitting = false;
 
     async function submitForm() {
-      if (isSubmitting) return; // ถ้ากำลังส่งอยู่ ให้ข้ามทันที ไม่ทำซ้ำ
+      if (isSubmitting) return;
 
       const empId = document.getElementById('empId').value.trim();
       const type = document.getElementById('type').value;
@@ -221,10 +221,10 @@
       const isLeave = type.includes('ลา') || type.includes('พักร้อน');
 
       if (!isValidEmp) { alert("กรุณากรอกรหัสพนักงาน 6 หลักให้ถูกต้อง"); return; }
-      if (!base64Image) { alert("กรุณากดเปิดกล้องและถ่ายรูปยืนยัน"); return; }
+      if (!isLeave && !base64Image) { alert("กรุณากดเปิดกล้องและถ่ายรูปยืนยัน"); return; }
       if (isLeave && (!leaveDates || !reason)) { alert("กรุณาระบุวันที่ขอลาและเหตุผล"); return; }
 
-      isSubmitting = true; // ล็อกสถานะว่ากำลังส่งข้อมูล
+      isSubmitting = true;
       btn.disabled = true;
       btn.innerText = "⏳ กำลังบันทึก...";
 
@@ -239,7 +239,7 @@
             lng: currentLng,
             leaveDates: leaveDates,
             reason: reason,
-            image: base64Image
+            image: isLeave ? "" : base64Image
           })
         });
         const res = await response.json();
@@ -258,7 +258,7 @@
               }
               await liff.sendMessages(msgs);
               liff.closeWindow();
-              return; // จบการทำงานทันทีหลังปิดหน้าต่าง
+              return;
             } catch (err) {
               alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
@@ -270,18 +270,18 @@
           document.getElementById('preview').style.display = 'none';
           document.getElementById('retakeBtn').style.display = 'none';
           document.getElementById('openCamBtn').style.display = 'block';
+          document.getElementById('cameraSection').style.display = 'block';
           base64Image = "";
           isValidEmp = false;
         }
       } catch (err) {
         status.innerText = "❌ เกิดข้อผิดพลาดในการบันทึก: " + err.message;
       } finally {
-        isSubmitting = false; // ปลดล็อกเมื่อเสร็จสิ้น
+        isSubmitting = false;
         btn.disabled = false;
         btn.innerText = "บันทึกข้อมูล";
       }
     }
-
   </script>
 </body>
 </html>
