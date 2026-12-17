@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบ Check-in / Check-out / แจ้งลางาน</title>
-  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+ <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; }
@@ -512,14 +512,27 @@
         if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
             try {
-              let finalLineText = res.lineText;
+              // ตัดลิงก์รูปภาพที่เป็นตัวหนังสือออก (ถ้ามี)
+              let finalLineText = res.lineText.replace(/\n🖼️ รูปยืนยัน:.*$/gm, "");
+              
               if (!isLeave && currentAddress && !finalLineText.includes(currentAddress)) {
                 finalLineText += "\n🗺️ พิกัดจริง: " + currentAddress;
               }
               if (!isLeave && note && !finalLineText.includes(note)) {
                 finalLineText += "\n📝 หมายเหตุ: " + note;
               }
+
               const msgs = [{ type: 'text', text: finalLineText }];
+
+              // ส่งรูปภาพขนาดเล็กที่มีลายน้ำเข้าห้องแชต LINE พร้อมกัน
+              if (!isLeave && res.imageUrl) {
+                msgs.push({
+                  type: 'image',
+                  originalContentUrl: res.imageUrl,
+                  previewImageUrl: res.imageUrl
+                });
+              }
+
               await liff.sendMessages(msgs);
               liff.closeWindow();
               return;
