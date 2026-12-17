@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบ Check-in / Check-out / แจ้งลางาน</title>
- <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <title>ระบบ Checkin / Checkout / แจ้งลางาน</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; }
@@ -26,7 +26,7 @@
 </head>
 <body>
 
-  <h2>📸 ระบบ Check-in / Check-out</h2>
+  <h2>📸 ระบบ Checkin / Checkout</h2>
   <div id="gpsStatus" onclick="getGPSLocation()">📍 กำลังค้นหาพิกัด GPS... (แตะเพื่อรีเฟรช)</div>
 
   <label>รหัสพนักงาน (6 หลัก):</label>
@@ -35,8 +35,8 @@
 
   <label>ประเภทรายการ:</label>
   <select id="type" onchange="toggleFields()">
-    <option value="Check-in">🟢 Check-in</option>
-    <option value="Check-out">🔴 Check-out</option>
+    <option value="Checkin">🟢 Checkin</option>
+    <option value="Checkout">🔴 Checkout</option>
     <option value="ลาป่วย">🤒 ลาป่วย</option>
     <option value="ลากิจ">📝 ลากิจ</option>
     <option value="ขอพักร้อน">🏖️ ขอพักร้อน</option>
@@ -94,12 +94,13 @@
 
     // ตั้งค่าพิกัดจริงของแต่ละสาขา (Lat, Lng) และรัศมีที่อนุญาต (เมตร)
     const OFFICE_LOCATIONS = [
-      { name: "สำนักงานใหญ่", lat: 13.62277, lng: 100.61573, radius: 200 },
+      { name: "สำนักงานใหญ่", lat: 13.62278, lng: 100.61575, radius: 200 },
       { name: "สาขารามอินทรา", lat: 13.84636, lng: 100.65528, radius: 200 }
     ];
 
     let base64Image = "";
     let isValidEmp = false;
+    let verifiedEmpName = "";
     let currentLat = "";
     let currentLng = "";
     let currentAddress = "";
@@ -131,7 +132,6 @@
       return R * c;
     }
 
-    // ตรวจสอบว่าอยู่ในสาขาหรือไม่ (คืนค่าชื่อสาขา หรือ null หากอยู่นอกสาขา)
     function checkOfficeMatch(lat, lng) {
       let matchedOffice = null;
       let minDistance = Infinity;
@@ -252,7 +252,6 @@
 
               if (currentAddress) {
                 gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}<br>📍 <b>${currentAddress}</b>`;
-                // หากอยู่นอกสำนักงานใหญ่และสาขารามอินทรา ให้ใช้ชื่อพิกัดจริงเป็นสถานที่ปฏิบัติงาน
                 if (!isAtOffice) {
                   detectedLocation = currentAddress;
                   locDisplay.value = `📍 ${currentAddress}`;
@@ -306,23 +305,27 @@
 
           if (res && res.found) {
             isValidEmp = true;
+            verifiedEmpName = res.name;
             display.style.backgroundColor = '#eef9f1';
             display.style.color = '#06C755';
             display.innerText = '👤 พนักงาน: ' + res.name;
           } else {
             isValidEmp = false;
+            verifiedEmpName = "";
             display.style.backgroundColor = '#ffebee';
             display.style.color = '#d32f2f';
             display.innerText = res && res.error ? '❌ ' + res.error : '❌ ไม่พบรหัสพนักงานนี้';
           }
         } catch (err) {
           isValidEmp = false;
+          verifiedEmpName = "";
           display.style.backgroundColor = '#ffebee';
           display.style.color = '#d32f2f';
           display.innerText = '❌ เชื่อมต่อล้มเหลว (เช็ก GAS_URL)';
         }
       } else {
         isValidEmp = false;
+        verifiedEmpName = "";
         display.style.display = 'none';
       }
     }
@@ -349,6 +352,7 @@
       }
     }
 
+    // ถ่ายรูป + ย่อขนาดภาพให้เล็ก (400px) + ประทับลายน้ำป้องกันการนำไปใช้ต่อ
     function takeSnapshot() {
       const video = document.getElementById('video');
       const canvas = document.getElementById('canvas');
@@ -356,17 +360,62 @@
       const snapBtn = document.getElementById('snapBtn');
       const retakeBtn = document.getElementById('retakeBtn');
 
-      const maxWidth = 800;
+      // 1. ย่อขนาดภาพให้เล็ก (กว้าง 400px) ป้องกันการนำไปใช้ต่อและประหยัดพื้นที่
+      const maxWidth = 400;
       const scale = maxWidth / video.videoWidth;
       canvas.width = maxWidth;
       canvas.height = video.videoHeight * scale;
 
       const ctx = canvas.getContext('2d');
+      
+      // วาดภาพจากกล้อง (กลับด้านซ้ายขวาให้ถูกต้อง)
+      ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
 
-      base64Image = canvas.toDataURL('image/jpeg', 0.8);
+      // 2. ประทับลายน้ำคาดเฉียงกลางรูป (ป้องกันการตัดต่อหรือนำไปแอบอ้าง)
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(-25 * Math.PI / 180);
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+      ctx.textAlign = "center";
+      ctx.fillText("DP PRIME • ใช้สำหรับลงเวลาเท่านั้น", 0, -10);
+      ctx.font = "13px sans-serif";
+      ctx.fillText("FOR ATTENDANCE VERIFICATION ONLY", 0, 12);
+      ctx.restore();
+
+      // 3. แถบข้อมูลยืนยันตัวตนและวัน-เวลาจริงด้านล่างภาพ
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const sec = String(now.getSeconds()).padStart(2, '0');
+      const dateTimeStr = `${dd}/${mm}/${yyyy} ${hh}:${min}:${sec}`;
+      
+      const empIdVal = document.getElementById('empId').value.trim();
+      const empLabel = verifiedEmpName ? `${empIdVal} ${verifiedEmpName}` : (empIdVal || "พนักงาน");
+      const typeVal = document.getElementById('type').value;
+
+      const barHeight = 42;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.fillRect(0, canvas.height - barHeight, canvas.width, barHeight);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`👤 ${empLabel} (${typeVal})`, 10, canvas.height - 24);
+      
+      ctx.fillStyle = "#ffd54f";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(`🕒 ${dateTimeStr} | 📍 ${detectedLocation || 'GPS Verified'}`, 10, canvas.height - 8);
+
+      // บีบอัดภาพระดับ 0.7
+      base64Image = canvas.toDataURL('image/jpeg', 0.7);
       preview.src = base64Image;
       preview.style.display = 'block';
 
@@ -492,6 +541,7 @@
           document.getElementById('cameraSection').style.display = 'block';
           base64Image = "";
           isValidEmp = false;
+          verifiedEmpName = "";
         }
       } catch (err) {
         status.innerText = "❌ เกิดข้อผิดพลาดในการบันทึก: " + err.message;
