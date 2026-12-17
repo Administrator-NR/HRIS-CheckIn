@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบ Checkin / Checkout / แจ้งลางาน</title>
+  <title>ระบบ Check-in / Check-out / แจ้งลางาน</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
@@ -26,7 +26,7 @@
 </head>
 <body>
 
-  <h2>📸 ระบบ Checkin / Checkout</h2>
+  <h2>📸 ระบบ Check-in / Check-out</h2>
   <div id="gpsStatus" onclick="getGPSLocation()">📍 กำลังค้นหาพิกัด GPS... (แตะเพื่อรีเฟรช)</div>
 
   <label>รหัสพนักงาน (6 หลัก):</label>
@@ -35,8 +35,8 @@
 
   <label>ประเภทรายการ:</label>
   <select id="type" onchange="toggleFields()">
-    <option value="Checkin">🟢 Checkin</option>
-    <option value="Checkout">🔴 Checkout</option>
+    <option value="Check-in">🟢 Check-in</option>
+    <option value="Check-out">🔴 Check-out</option>
     <option value="ลาป่วย">🤒 ลาป่วย</option>
     <option value="ลากิจ">📝 ลากิจ</option>
     <option value="ขอพักร้อน">🏖️ ขอพักร้อน</option>
@@ -94,7 +94,7 @@
 
     // ตั้งค่าพิกัดจริงของแต่ละสาขา (Lat, Lng) และรัศมีที่อนุญาต (เมตร)
     const OFFICE_LOCATIONS = [
-      { name: "สำนักงานใหญ่", lat: 13.62278, lng: 100.61575, radius: 200 },
+      { name: "สำนักงานใหญ่", lat: 13.62277, lng: 100.61573, radius: 200 },
       { name: "สาขารามอินทรา", lat: 13.84636, lng: 100.65528, radius: 200 }
     ];
 
@@ -360,7 +360,6 @@
       const snapBtn = document.getElementById('snapBtn');
       const retakeBtn = document.getElementById('retakeBtn');
 
-      // 1. ย่อขนาดภาพให้เล็ก (กว้าง 400px) ป้องกันการนำไปใช้ต่อและประหยัดพื้นที่
       const maxWidth = 400;
       const scale = maxWidth / video.videoWidth;
       canvas.width = maxWidth;
@@ -368,19 +367,19 @@
 
       const ctx = canvas.getContext('2d');
       
-      // วาดภาพจากกล้อง (กลับด้านซ้ายขวาให้ถูกต้อง)
+      // 1. วาดภาพจากกล้อง (กลับด้านซ้ายขวาให้ถูกต้อง)
       ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      // 2. ประทับลายน้ำคาดเฉียงกลางรูป (ป้องกันการตัดต่อหรือนำไปแอบอ้าง)
+      // 2. ประทับลายน้ำคาดเฉียงกลางรูป
       ctx.save();
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate(-25 * Math.PI / 180);
       ctx.font = "bold 18px sans-serif";
-      ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
       ctx.textAlign = "center";
       ctx.fillText("DP PRIME • ใช้สำหรับลงเวลาเท่านั้น", 0, -10);
       ctx.font = "13px sans-serif";
@@ -402,7 +401,7 @@
       const typeVal = document.getElementById('type').value;
 
       const barHeight = 42;
-      ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
       ctx.fillRect(0, canvas.height - barHeight, canvas.width, barHeight);
 
       ctx.fillStyle = "#ffffff";
@@ -414,7 +413,6 @@
       ctx.font = "11px sans-serif";
       ctx.fillText(`🕒 ${dateTimeStr} | 📍 ${detectedLocation || 'GPS Verified'}`, 10, canvas.height - 8);
 
-      // บีบอัดภาพระดับ 0.7
       base64Image = canvas.toDataURL('image/jpeg', 0.7);
       preview.src = base64Image;
       preview.style.display = 'block';
