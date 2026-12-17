@@ -17,6 +17,8 @@
     #leaveFields { display: none; background-color: #f9f9f9; padding: 12px; border-radius: 8px; margin: 8px 0; border: 1px solid #e0e0e0; }
     #empNameDisplay { font-weight: bold; margin: 5px 0 12px 0; padding: 10px; border-radius: 5px; background-color: #eef9f1; color: #06C755; display: none; }
     #gpsStatus { font-size: 13px; color: #555; margin-bottom: 10px; padding: 10px; background: #f0f4f8; border-radius: 5px; cursor: pointer; line-height: 1.4; }
+    #locationDisplay { background-color: #f8f9fa; color: #333; font-weight: bold; border: 1px solid #d0d7de; }
+    #autoLocBadge { font-size: 12px; color: #007bff; font-weight: bold; margin-top: -4px; margin-bottom: 8px; display: none; }
     .date-row { display: flex; gap: 10px; }
     .date-col { flex: 1; }
     .date-col label { font-size: 14px; color: #333; }
@@ -33,20 +35,18 @@
 
   <label>ประเภทรายการ:</label>
   <select id="type" onchange="toggleFields()">
-    <option value="Check-in">🟢 Checkin</option>
-    <option value="Check-out">🔴 Checkout</option>
+    <option value="Check-in">🟢 Check-in</option>
+    <option value="Check-out">🔴 Check-out</option>
     <option value="ลาป่วย">🤒 ลาป่วย</option>
     <option value="ลากิจ">📝 ลากิจ</option>
     <option value="ขอพักร้อน">🏖️ ขอพักร้อน</option>
   </select>
 
   <div id="locationField">
-    <label>สถานที่ปฏิบัติงาน:</label>
-    <select id="location">
-      <option value="สำนักงานใหญ่">🏢 สำนักงานใหญ่</option>
-      <option value="สาขารามอินทรา">🏪 สาขารามอินทรา</option>
-      <option value="นอกสถานที่">🚗 นอกสถานที่</option>
-    </select>
+    <label>สถานที่ปฏิบัติงาน (ตรวจจับอัตโนมัติ):</label>
+    <input type="text" id="locationDisplay" readonly placeholder="⏳ รอจับพิกัด GPS..." value="">
+    <div id="autoLocBadge"></div>
+
     <label>หมายเหตุ (ถ้ามี):</label>
     <textarea id="note" rows="2" placeholder="ระบุหมายเหตุเพิ่มเติม เช่น เข้าพบลูกค้า, งานด่วน"></textarea>
   </div>
@@ -92,11 +92,19 @@
     const MY_LIFF_ID = '2013118743-Xkd4304Y';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbxAGO_jIuiofEGBenBhjv4geDeUAhZQBUmUDRmAANb_ja47aWj-Bt_NGQro5kj1xci0/exec';
 
+    // ตั้งค่าพิกัดจริงของแต่ละสาขา (Lat, Lng) และรัศมีที่อนุญาต (เมตร)
+    const OFFICE_LOCATIONS = [
+      { name: "สำนักงานใหญ่", lat: 13.62277, lng: 100.61573, radius: 200 },
+      { name: "สาขารามอินทรา", lat: 13.84636, lng: 100.65528, radius: 200 }
+    ];
+
     let base64Image = "";
     let isValidEmp = false;
     let currentLat = "";
     let currentLng = "";
     let currentAddress = "";
+    let detectedLocation = "";
+    let isAtOffice = false;
     let cameraStream = null;
 
     window.onload = async function() {
@@ -110,6 +118,33 @@
         console.error('LIFF Init failed', err);
       }
     };
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const rad = Math.PI / 180;
+      const dLat = (lat2 - lat1) * rad;
+      const dLon = (lon2 - lon1) * rad;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    // ตรวจสอบว่าอยู่ในสาขาหรือไม่ (คืนค่าชื่อสาขา หรือ null หากอยู่นอกสาขา)
+    function checkOfficeMatch(lat, lng) {
+      let matchedOffice = null;
+      let minDistance = Infinity;
+
+      for (const office of OFFICE_LOCATIONS) {
+        const dist = getDistanceMeters(lat, lng, office.lat, office.lng);
+        if (dist <= office.radius && dist < minDistance) {
+          minDistance = dist;
+          matchedOffice = { name: office.name, distance: Math.round(dist) };
+        }
+      }
+      return matchedOffice;
+    }
 
     function setDefaultLeaveDates() {
       const today = new Date();
@@ -160,9 +195,14 @@
 
     function getGPSLocation() {
       const gpsStatus = document.getElementById('gpsStatus');
+      const locDisplay = document.getElementById('locationDisplay');
+      const badge = document.getElementById('autoLocBadge');
+
       gpsStatus.innerHTML = "⏳ กำลังค้นหาพิกัด...";
       gpsStatus.style.backgroundColor = "#f0f4f8";
       gpsStatus.style.color = "#555";
+      locDisplay.value = "⏳ กำลังระบุสถานที่ปฏิบัติงาน...";
+      badge.style.display = "none";
 
       if ("geolocation" in navigator) {
         navigator.geolocation.getCurrentPosition(
@@ -170,6 +210,24 @@
             currentLat = pos.coords.latitude;
             currentLng = pos.coords.longitude;
             currentAddress = "";
+
+            const officeMatch = checkOfficeMatch(currentLat, currentLng);
+            badge.style.display = "block";
+
+            if (officeMatch) {
+              isAtOffice = true;
+              detectedLocation = officeMatch.name;
+              locDisplay.value = `🏢 ${officeMatch.name}`;
+              badge.style.color = "#06C755";
+              badge.innerText = `✨ อยู่ในพื้นที่ ${officeMatch.name} (ห่าง ${officeMatch.distance} ม.)`;
+            } else {
+              isAtOffice = false;
+              detectedLocation = `นอกสถานที่ (${currentLat.toFixed(5)}, ${currentLng.toFixed(5)})`;
+              locDisplay.value = "⏳ กำลังดึงชื่อสถานที่จริง...";
+              badge.style.color = "#007bff";
+              badge.innerText = "✨ นอกพื้นที่สาขา (แสดงชื่อสถานที่จริงจาก GPS)";
+            }
+
             gpsStatus.innerHTML = "✅ พิกัด: " + currentLat.toFixed(5) + ", " + currentLng.toFixed(5) + "<br>⏳ กำลังค้นหาชื่อสถานที่...";
             gpsStatus.style.backgroundColor = "#eef9f1";
             gpsStatus.style.color = "#06C755";
@@ -194,17 +252,33 @@
 
               if (currentAddress) {
                 gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}<br>📍 <b>${currentAddress}</b>`;
+                // หากอยู่นอกสำนักงานใหญ่และสาขารามอินทรา ให้ใช้ชื่อพิกัดจริงเป็นสถานที่ปฏิบัติงาน
+                if (!isAtOffice) {
+                  detectedLocation = currentAddress;
+                  locDisplay.value = `📍 ${currentAddress}`;
+                }
               } else {
                 gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+                if (!isAtOffice) {
+                  locDisplay.value = `📍 ${detectedLocation}`;
+                }
               }
             } catch (e) {
               gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+              if (!isAtOffice) {
+                locDisplay.value = `📍 ${detectedLocation}`;
+              }
             }
           },
           function(err) {
             currentLat = "";
             currentLng = "";
             currentAddress = "";
+            detectedLocation = "";
+            isAtOffice = false;
+            locDisplay.value = "";
+            locDisplay.placeholder = "❌ ไม่พบพิกัด GPS (แตะแถบด้านบนเพื่อลองใหม่)";
+            badge.style.display = "none";
             gpsStatus.innerHTML = "⚠️ ไม่พบสัญญาณ GPS (แตะเพื่อลองใหม่)";
             gpsStatus.style.backgroundColor = "#fff3e0";
             gpsStatus.style.color = "#e65100";
@@ -319,7 +393,6 @@
 
       const empId = document.getElementById('empId').value.trim();
       const type = document.getElementById('type').value;
-      const location = document.getElementById('location').value;
       const note = document.getElementById('note').value.trim();
       const duration = document.getElementById('leaveDuration').value;
       const startDate = document.getElementById('leaveStartDate').value;
@@ -337,7 +410,7 @@
       let formattedLeaveDates = "";
 
       if (!isLeave) {
-        if (!currentLat || !currentLng) {
+        if (!currentLat || !currentLng || !detectedLocation) {
           alert("ไม่พบพิกัด GPS กรุณาเปิด GPS บนมือถือ แล้วแตะที่แถบ 'กำลังค้นหาพิกัด' ด้านบนเพื่อจับพิกัดก่อนบันทึกครับ");
           getGPSLocation();
           return;
@@ -375,7 +448,7 @@
           body: JSON.stringify({
             empId: empId,
             type: type,
-            location: location,
+            location: isLeave ? "" : detectedLocation,
             address: isLeave ? "" : currentAddress,
             note: isLeave ? "" : note,
             lat: currentLat,
