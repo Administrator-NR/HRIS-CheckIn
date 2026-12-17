@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบเช็คอิน / แจ้งลางาน</title>
-  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <title>ระบบ Checkin / Checkout / แจ้งลางาน</title>
+ <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
-    input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
+    input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; }
     button { background-color: #06C755; color: white; border: none; font-weight: bold; cursor: pointer; }
     button:disabled { background-color: #ccc; }
     .cam-btn { background-color: #007bff; margin-top: 5px; }
@@ -16,12 +16,15 @@
     #video { transform: scaleX(-1); }
     #leaveFields { display: none; background-color: #f9f9f9; padding: 12px; border-radius: 8px; margin: 8px 0; border: 1px solid #e0e0e0; }
     #empNameDisplay { font-weight: bold; margin: 5px 0 12px 0; padding: 10px; border-radius: 5px; background-color: #eef9f1; color: #06C755; display: none; }
-    #gpsStatus { font-size: 13px; color: #555; margin-bottom: 10px; padding: 8px; background: #f0f4f8; border-radius: 5px; cursor: pointer; }
+    #gpsStatus { font-size: 13px; color: #555; margin-bottom: 10px; padding: 10px; background: #f0f4f8; border-radius: 5px; cursor: pointer; line-height: 1.4; }
+    .date-row { display: flex; gap: 10px; }
+    .date-col { flex: 1; }
+    .date-col label { font-size: 14px; color: #333; }
   </style>
 </head>
 <body>
-  <h2>📸 เช็คอิน / แจ้งลางาน</h2>
-  
+
+  <h2>📸 ระบบ Checkin / Checkout</h2>
   <div id="gpsStatus" onclick="getGPSLocation()">📍 กำลังค้นหาพิกัด GPS... (แตะเพื่อรีเฟรช)</div>
 
   <label>รหัสพนักงาน (6 หลัก):</label>
@@ -30,8 +33,8 @@
 
   <label>ประเภทรายการ:</label>
   <select id="type" onchange="toggleFields()">
-    <option value="เข้างาน">🟢 เข้างาน</option>
-    <option value="ออกงาน">🔴 ออกงาน</option>
+    <option value="Checkin">🟢 Checkin</option>
+    <option value="Checkout">🔴 Checkout</option>
     <option value="ลาป่วย">🤒 ลาป่วย</option>
     <option value="ลากิจ">📝 ลากิจ</option>
     <option value="ขอพักร้อน">🏖️ ขอพักร้อน</option>
@@ -44,25 +47,45 @@
       <option value="สาขารามอินทรา">🏪 สาขารามอินทรา</option>
       <option value="นอกสถานที่">🚗 นอกสถานที่</option>
     </select>
+    <label>หมายเหตุ (ถ้ามี):</label>
+    <textarea id="note" rows="2" placeholder="ระบุหมายเหตุเพิ่มเติม เช่น เข้าพบลูกค้า, งานด่วน"></textarea>
   </div>
 
+  <!-- ส่วนแจ้งลางานแบบเลือกช่วงเวลาและปฏิทิน -->
   <div id="leaveFields">
-    <label>วันที่ขอลา (เช่น 12/12/2026):</label>
-    <input type="text" id="leaveDates" placeholder="ระบุวันที่ต้องการลา">
+    <label>⏰ ช่วงเวลาที่ลา:</label>
+    <select id="leaveDuration" onchange="handleLeaveDuration()">
+      <option value="เต็มวัน">เต็มวัน</option>
+      <option value="ครึ่งเช้า">ครึ่งเช้า</option>
+      <option value="ครึ่งบ่าย">ครึ่งบ่าย</option>
+    </select>
+
+    <div class="date-row">
+      <div class="date-col">
+        <label id="startDateLabel">📅 วันที่เริ่มลา:</label>
+        <input type="date" id="leaveStartDate" onchange="syncEndDate()">
+      </div>
+      <div class="date-col" id="endDateCol">
+        <label>📅 ถึงวันที่:</label>
+        <input type="date" id="leaveEndDate">
+      </div>
+    </div>
+
     <label>เหตุผลการลา:</label>
     <textarea id="reason" rows="2" placeholder="ระบุเหตุผลการลา"></textarea>
   </div>
+
   <div id="cameraSection">
     <label>ถ่ายรูปยืนยัน (ถ่ายสดจากกล้อง):</label>
     <button type="button" id="openCamBtn" class="cam-btn" onclick="startCamera()">📷 เปิดกล้องถ่ายรูป</button>
     <video id="video" autoplay playsinline></video>
     <button type="button" id="snapBtn" class="cam-btn" style="display:none; background-color:#e91e63;" onclick="takeSnapshot()">📸 กดชัตเตอร์ถ่ายรูป</button>
-    
     <canvas id="canvas" style="display:none;"></canvas>
     <img id="preview">
     <button type="button" id="retakeBtn" class="retake-btn" style="display:none;" onclick="startCamera()">🔄 ถ่ายใหม่</button>
   </div>
-    <button id="submitBtn" onclick="submitForm()" style="margin-top: 20px;">บันทึกข้อมูล</button>
+
+  <button id="submitBtn" onclick="submitForm()" style="margin-top: 20px;">บันทึกข้อมูล</button>
   <p id="status"></p>
 
   <script>
@@ -73,10 +96,12 @@
     let isValidEmp = false;
     let currentLat = "";
     let currentLng = "";
+    let currentAddress = "";
     let cameraStream = null;
 
     window.onload = async function() {
       getGPSLocation();
+      setDefaultLeaveDates();
       try {
         if (typeof liff !== 'undefined') {
           await liff.init({ liffId: MY_LIFF_ID });
@@ -86,6 +111,53 @@
       }
     };
 
+    function setDefaultLeaveDates() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+      
+      document.getElementById('leaveDuration').value = 'เต็มวัน';
+      document.getElementById('leaveStartDate').value = todayStr;
+      document.getElementById('leaveEndDate').value = todayStr;
+      document.getElementById('leaveEndDate').min = todayStr;
+      handleLeaveDuration();
+    }
+
+    function handleLeaveDuration() {
+      const duration = document.getElementById('leaveDuration').value;
+      const endDateCol = document.getElementById('endDateCol');
+      const startDateLabel = document.getElementById('startDateLabel');
+      const startDate = document.getElementById('leaveStartDate').value;
+
+      if (duration === 'เต็มวัน') {
+        endDateCol.style.display = 'block';
+        startDateLabel.innerText = '📅 วันที่เริ่มลา:';
+      } else {
+        endDateCol.style.display = 'none';
+        startDateLabel.innerText = '📅 วันที่ขอลา:';
+        document.getElementById('leaveEndDate').value = startDate;
+      }
+    }
+
+    function syncEndDate() {
+      const startDate = document.getElementById('leaveStartDate').value;
+      const duration = document.getElementById('leaveDuration').value;
+      const endDateInput = document.getElementById('leaveEndDate');
+      
+      endDateInput.min = startDate;
+      if (duration !== 'เต็มวัน' || endDateInput.value < startDate) {
+        endDateInput.value = startDate;
+      }
+    }
+
+    function formatDateTH(isoDate) {
+      if (!isoDate) return "";
+      const [yyyy, mm, dd] = isoDate.split('-');
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
     function getGPSLocation() {
       const gpsStatus = document.getElementById('gpsStatus');
       gpsStatus.innerHTML = "⏳ กำลังค้นหาพิกัด...";
@@ -94,19 +166,50 @@
 
       if ("geolocation" in navigator) {
         navigator.geolocation.getCurrentPosition(
-          function(pos) {
+          async function(pos) {
             currentLat = pos.coords.latitude;
             currentLng = pos.coords.longitude;
-            gpsStatus.innerHTML = "✅ จับพิกัดสำเร็จ (" + currentLat.toFixed(5) + ", " + currentLng.toFixed(5) + ")";
+            currentAddress = "";
+            gpsStatus.innerHTML = "✅ พิกัด: " + currentLat.toFixed(5) + ", " + currentLng.toFixed(5) + "<br>⏳ กำลังค้นหาชื่อสถานที่...";
             gpsStatus.style.backgroundColor = "#eef9f1";
             gpsStatus.style.color = "#06C755";
+
+            try {
+              const osmBase = "https://openstreetmap.org";
+              const url = `${osmBase}?format=json&lat=${currentLat}&lon=${currentLng}&accept-language=th`;
+              const response = await fetch(url);
+              const data = await response.json();
+
+              if (data && data.address) {
+                const addr = data.address;
+                const placeName = addr.amenity || addr.building || addr.shop || addr.office || addr.road || "";
+                const subdistrict = addr.suburb || addr.quarter || addr.village || "";
+                const district = addr.city_district || addr.district || addr.county || "";
+                const province = addr.province || addr.state || addr.city || "";
+                const parts = [placeName, subdistrict, district, province].filter(Boolean);
+                currentAddress = parts.length > 0 ? parts.join(" ") : data.display_name;
+              } else if (data && data.display_name) {
+                currentAddress = data.display_name;
+              }
+
+              if (currentAddress) {
+                gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}<br>📍 <b>${currentAddress}</b>`;
+              } else {
+                gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+              }
+            } catch (e) {
+              gpsStatus.innerHTML = `✅ พิกัด: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+            }
           },
           function(err) {
+            currentLat = "";
+            currentLng = "";
+            currentAddress = "";
             gpsStatus.innerHTML = "⚠️ ไม่พบสัญญาณ GPS (แตะเพื่อลองใหม่)";
             gpsStatus.style.backgroundColor = "#fff3e0";
             gpsStatus.style.color = "#e65100";
           },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       } else {
         gpsStatus.innerText = "❌ อุปกรณ์ไม่รองรับ GPS";
@@ -116,7 +219,7 @@
     async function verifyEmpId() {
       const empId = document.getElementById('empId').value.trim();
       const display = document.getElementById('empNameDisplay');
-      
+
       if (empId.length === 6) {
         display.style.display = 'block';
         display.style.backgroundColor = '#f0f0f0';
@@ -126,6 +229,7 @@
         try {
           const response = await fetch(GAS_URL + '?action=checkEmp&empId=' + empId);
           const res = await response.json();
+
           if (res && res.found) {
             isValidEmp = true;
             display.style.backgroundColor = '#eef9f1';
@@ -170,7 +274,8 @@
         alert("ไม่สามารถเปิดกล้องได้ กรุณากด 'อนุญาต (Allow)' สิทธิ์กล้องของแอป LINE ในตั้งค่ามือถือครับ");
       }
     }
-        function takeSnapshot() {
+
+    function takeSnapshot() {
       const video = document.getElementById('video');
       const canvas = document.getElementById('canvas');
       const preview = document.getElementById('preview');
@@ -198,7 +303,8 @@
       snapBtn.style.display = 'none';
       retakeBtn.style.display = 'block';
     }
-     function toggleFields() {
+
+    function toggleFields() {
       const type = document.getElementById('type').value;
       const isLeave = type.includes('ลา') || type.includes('พักร้อน');
       document.getElementById('leaveFields').style.display = isLeave ? 'block' : 'none';
@@ -214,15 +320,50 @@
       const empId = document.getElementById('empId').value.trim();
       const type = document.getElementById('type').value;
       const location = document.getElementById('location').value;
-      const leaveDates = document.getElementById('leaveDates').value;
-      const reason = document.getElementById('reason').value;
+      const note = document.getElementById('note').value.trim();
+      const duration = document.getElementById('leaveDuration').value;
+      const startDate = document.getElementById('leaveStartDate').value;
+      const endDate = document.getElementById('leaveEndDate').value;
+      const reason = document.getElementById('reason').value.trim();
       const btn = document.getElementById('submitBtn');
       const status = document.getElementById('status');
       const isLeave = type.includes('ลา') || type.includes('พักร้อน');
 
-      if (!isValidEmp) { alert("กรุณากรอกรหัสพนักงาน 6 หลักให้ถูกต้อง"); return; }
-      if (!isLeave && !base64Image) { alert("กรุณากดเปิดกล้องและถ่ายรูปยืนยัน"); return; }
-      if (isLeave && (!leaveDates || !reason)) { alert("กรุณาระบุวันที่ขอลาและเหตุผล"); return; }
+      if (!isValidEmp) {
+        alert("กรุณากรอกรหัสพนักงาน 6 หลักให้ถูกต้อง");
+        return;
+      }
+
+      let formattedLeaveDates = "";
+
+      if (!isLeave) {
+        if (!currentLat || !currentLng) {
+          alert("ไม่พบพิกัด GPS กรุณาเปิด GPS บนมือถือ แล้วแตะที่แถบ 'กำลังค้นหาพิกัด' ด้านบนเพื่อจับพิกัดก่อนบันทึกครับ");
+          getGPSLocation();
+          return;
+        }
+        if (!base64Image) {
+          alert("กรุณากดเปิดกล้องและถ่ายรูปยืนยันก่อนบันทึกครับ");
+          return;
+        }
+      } else {
+        if (!startDate || (duration === 'เต็มวัน' && !endDate) || !reason) {
+          alert("กรุณาเลือกวันที่ขอลาและระบุเหตุผลให้ครบถ้วน");
+          return;
+        }
+        if (duration === 'เต็มวัน' && endDate < startDate) {
+          alert("วันที่สิ้นสุดการลาต้องไม่น้อยกว่าวันที่เริ่มลาครับ");
+          return;
+        }
+
+        if (duration !== 'เต็มวัน') {
+          formattedLeaveDates = `${formatDateTH(startDate)} (${duration})`;
+        } else {
+          formattedLeaveDates = (startDate === endDate) 
+            ? `${formatDateTH(startDate)} (เต็มวัน)` 
+            : `${formatDateTH(startDate)} - ${formatDateTH(endDate)} (เต็มวัน)`;
+        }
+      }
 
       isSubmitting = true;
       btn.disabled = true;
@@ -235,27 +376,30 @@
             empId: empId,
             type: type,
             location: location,
+            address: isLeave ? "" : currentAddress,
+            note: isLeave ? "" : note,
             lat: currentLat,
             lng: currentLng,
-            leaveDates: leaveDates,
+            leaveDates: formattedLeaveDates,
             reason: reason,
             image: isLeave ? "" : base64Image
           })
         });
+
         const res = await response.json();
         status.innerText = res.message;
 
         if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
             try {
-              const msgs = [{ type: 'text', text: res.lineText }];
-              if (res.imageUrl) {
-                msgs.push({
-                  type: 'image',
-                  originalContentUrl: res.imageUrl,
-                  previewImageUrl: res.imageUrl
-                });
+              let finalLineText = res.lineText;
+              if (!isLeave && currentAddress && !finalLineText.includes(currentAddress)) {
+                finalLineText += "\n🗺️ พิกัดจริง: " + currentAddress;
               }
+              if (!isLeave && note && !finalLineText.includes(note)) {
+                finalLineText += "\n📝 หมายเหตุ: " + note;
+              }
+              const msgs = [{ type: 'text', text: finalLineText }];
               await liff.sendMessages(msgs);
               liff.closeWindow();
               return;
@@ -263,9 +407,11 @@
               alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
           }
+
           document.getElementById('empId').value = "";
           document.getElementById('empNameDisplay').style.display = 'none';
-          document.getElementById('leaveDates').value = "";
+          document.getElementById('note').value = "";
+          setDefaultLeaveDates();
           document.getElementById('reason').value = "";
           document.getElementById('preview').style.display = 'none';
           document.getElementById('retakeBtn').style.display = 'none';
