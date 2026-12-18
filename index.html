@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบ Check-in / Check-out / แจ้งลางาน</title>
-  <script charset="utf-8" src="https://line-scdn.net"></script>
+   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; }
@@ -403,7 +403,7 @@
       const empIdVal = document.getElementById('empId').value.trim();
       const watermarkHeader = empIdVal ? `DP PRIME • ID:${empIdVal}` : "DP PRIME • ลงเวลาเท่านั้น";
 
-      // 2. ประทับลายน้ำเต็มทั่วทั้งรูป (ระบุชื่อบริษัท + รหัสพนักงาน + วันที่-เวลาจริงทุกจุด)
+      // 2. ประทับลายน้ำเต็มทั่วทั้งรูป
       ctx.save();
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate(-25 * Math.PI / 180);
@@ -461,9 +461,20 @@
     function toggleFields() {
       const type = document.getElementById('type').value;
       const isLeave = type.includes('ลา') || type.includes('พักร้อน');
+      const isVacation = type === 'ขอพักร้อน';
+
       document.getElementById('leaveFields').style.display = isLeave ? 'block' : 'none';
       document.getElementById('locationField').style.display = isLeave ? 'none' : 'block';
       document.getElementById('cameraSection').style.display = isLeave ? 'none' : 'block';
+
+      const submitBtn = document.getElementById('submitBtn');
+      if (isVacation) {
+        submitBtn.innerText = '⏳ ส่งคำขอพักร้อน (รอการอนุมัติ)';
+        submitBtn.style.backgroundColor = '#ff9800';
+      } else {
+        submitBtn.innerText = 'บันทึกข้อมูล';
+        submitBtn.style.backgroundColor = '#06C755';
+      }
     }
 
     let isSubmitting = false;
@@ -594,7 +605,7 @@
       } finally {
         isSubmitting = false;
         btn.disabled = false;
-        btn.innerText = "บันทึกข้อมูล";
+        toggleFields();
       }
     }
   </script>
