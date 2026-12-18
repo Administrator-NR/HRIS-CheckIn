@@ -577,12 +577,18 @@
                 finalLineText += "\n📝 หมายเหตุ: " + note;
               }
 
-              const msgs = [{ type: 'text', text: finalLineText }];
+                            const msgs = [{ type: 'text', text: finalLineText }];
+
+              // เพิ่มเงื่อนไขส่งรูปภาพขนาดเล็กที่มีลายน้ำเข้าแชต LINE
+              if (!isLeave && res.imageUrl) {
+                msgs.push({
+                  type: 'image',
+                  originalContentUrl: res.imageUrl,
+                  previewImageUrl: res.imageUrl
+                });
+              }
+
               await liff.sendMessages(msgs);
-              liff.closeWindow();
-              return;
-            } catch (err) {
-              alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
           } else {
             alert("บันทึกข้อมูลสำเร็จ! (หมายเหตุ: หากต้องการให้ส่งข้อความเข้าแชตอัตโนมัติ ต้องเปิดผ่านลิงก์ LIFF หรือ Rich Menu ในแอป LINE ครับ)");
