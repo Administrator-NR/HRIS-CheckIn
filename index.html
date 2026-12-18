@@ -557,19 +557,26 @@
         const res = await response.json();
         status.innerText = res.message;
 
-        if (res.status === 'success') {
+                if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
             try {
+              // 1. ตัดบรรทัดลิงก์รูปภาพออก
               let finalLineText = res.lineText.replace(/\n🖼️ รูปยืนยัน:.*$/gm, "");
               
-              if (!isLeave && currentAddress && !finalLineText.includes(currentAddress)) {
+              // 2. ถ้าอยู่ที่ "สำนักงานใหญ่" หรือ "สาขารามอินทรา" ให้ลบบรรทัด "🗺️ พิกัดจริง:" ทิ้งไป
+              if (isAtOffice) {
+                finalLineText = finalLineText.replace(/\n.*พิกัดจริง:[\s\S]*$/m, "");
+
+              } else if (!isLeave && currentAddress && !finalLineText.includes(currentAddress)) {
+                // ถ้าอยู่นอกสาขา และยังไม่มีพิกัดจริง ให้เติมต่อท้าย
                 finalLineText += "\n🗺️ พิกัดจริง: " + currentAddress;
               }
+
+              // 3. เติมหมายเหตุ (ถ้ามี)
               if (!isLeave && note && !finalLineText.includes(note)) {
                 finalLineText += "\n📝 หมายเหตุ: " + note;
               }
 
-              // ส่งเฉพาะข้อความสรุปรายงานตัวเข้าแชต LINE (แก้ปัญหาส่งรูปไม่ผ่าน)
               const msgs = [{ type: 'text', text: finalLineText }];
               await liff.sendMessages(msgs);
               liff.closeWindow();
@@ -577,6 +584,7 @@
             } catch (err) {
               alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
+          }
           } else {
             alert("บันทึกข้อมูลสำเร็จ! (หมายเหตุ: หากต้องการให้ส่งข้อความเข้าแชตอัตโนมัติ ต้องเปิดผ่านลิงก์ LIFF หรือ Rich Menu ในแอป LINE ครับ)");
           }
