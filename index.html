@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบ Check-in / Check-out / แจ้งลางาน</title>
   <script>
-  document.write('<scr' + 'ipt charset="utf-8" src="https://static.' + 'line-scdn.net' + '/liff/edge/2/sdk.js"></scr' + 'ipt>');
-</script>
+    document.write('<scr' + 'ipt charset="utf-8" src="https://static.' + 'line-scdn.net' + '/liff/edge/2/sdk.js"></scr' + 'ipt>');
+  </script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; }
@@ -92,7 +92,7 @@
 
   <script>
     const MY_LIFF_ID = '2013118743-Xkd4304Y';
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxAGO_jIuiofEGBenBhjv4geDeUAhZQBUmUDRmAANb_ja47aWj-Bt_NGQro5kj1xci0/exec';
+    const GAS_URL = 'https://google.com';
 
     const OFFICE_LOCATIONS = [
       { name: "สำนักงานใหญ่", lat: 13.62277, lng: 100.61573, radius: 200 },
@@ -295,11 +295,17 @@
             locDisplay.value = "";
             locDisplay.placeholder = "❌ ไม่พบพิกัด GPS (แตะแถบด้านบนเพื่อลองใหม่)";
             badge.style.display = "none";
-            gpsStatus.innerHTML = "⚠️ ไม่พบสัญญาณ GPS (แตะเพื่อลองใหม่)";
+
+            let errMsg = "ไม่พบสัญญาณ GPS (แตะเพื่อลองใหม่)";
+            if (err.code === 1) errMsg = "กรุณากด 'อนุญาต (Allow)' สิทธิ์ตำแหน่งที่ตั้งในแอป LINE";
+            else if (err.code === 2) errMsg = "กรุณาเปิด GPS (ตำแหน่ง) บนมือถือแล้วแตะลองใหม่";
+            else if (err.code === 3) errMsg = "หมดเวลาค้นหาพิกัด (แตะเพื่อลองใหม่)";
+
+            gpsStatus.innerHTML = "⚠️ " + errMsg;
             gpsStatus.style.backgroundColor = "#fff3e0";
             gpsStatus.style.color = "#e65100";
           },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          { enableHighAccuracy: false, timeout: 20000, maximumAge: 30000 }
         );
       } else {
         gpsStatus.innerText = "❌ อุปกรณ์ไม่รองรับ GPS";
@@ -557,29 +563,23 @@
         const res = await response.json();
         status.innerText = res.message;
 
-                if (res.status === 'success') {
+        if (res.status === 'success') {
           if (typeof liff !== 'undefined' && liff.isInClient()) {
             try {
-              // 1. ตัดบรรทัดลิงก์รูปภาพออก
-              let finalLineText = res.lineText.replace(/\n🖼️ รูปยืนยัน:.*$/gm, "");
+              let finalLineText = res.lineText.replace(/\n.*รูปยืนยัน:.*$/gm, "");
               
-              // 2. ถ้าอยู่ที่ "สำนักงานใหญ่" หรือ "สาขารามอินทรา" ให้ลบบรรทัด "🗺️ พิกัดจริง:" ทิ้งไป
               if (isAtOffice) {
                 finalLineText = finalLineText.replace(/\n.*พิกัดจริง:[\s\S]*$/m, "");
-
               } else if (!isLeave && currentAddress && !finalLineText.includes(currentAddress)) {
-                // ถ้าอยู่นอกสาขา และยังไม่มีพิกัดจริง ให้เติมต่อท้าย
                 finalLineText += "\n🗺️ พิกัดจริง: " + currentAddress;
               }
 
-              // 3. เติมหมายเหตุ (ถ้ามี)
               if (!isLeave && note && !finalLineText.includes(note)) {
                 finalLineText += "\n📝 หมายเหตุ: " + note;
               }
 
-                            const msgs = [{ type: 'text', text: finalLineText }];
+              const msgs = [{ type: 'text', text: finalLineText }];
 
-              // เพิ่มเงื่อนไขส่งรูปภาพขนาดเล็กที่มีลายน้ำเข้าแชต LINE
               if (!isLeave && res.imageUrl) {
                 msgs.push({
                   type: 'image',
@@ -589,9 +589,13 @@
               }
 
               await liff.sendMessages(msgs);
+              liff.closeWindow();
+              return;
+            } catch (err) {
+              alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
           } else {
-            alert("บันทึกข้อมูลสำเร็จ! (หมายเหตุ: หากต้องการให้ส่งข้อความเข้าแชตอัตโนมัติ ต้องเปิดผ่านลิงก์ LIFF หรือ Rich Menu ในแอป LINE ครับ)");
+            alert("บันทึกข้อมูลสำเร็จ!");
           }
 
           document.getElementById('empId').value = "";
