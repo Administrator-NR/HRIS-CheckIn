@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบ Check-in / Check-out / แจ้งลางาน</title>
-   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script>
+  document.write('<scr' + 'ipt charset="utf-8" src="https://static.' + 'line-scdn.net' + '/liff/edge/2/sdk.js"></scr' + 'ipt>');
+</script>
   <style>
     body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
     input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; }
@@ -92,7 +94,6 @@
     const MY_LIFF_ID = '2013118743-Xkd4304Y';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbxAGO_jIuiofEGBenBhjv4geDeUAhZQBUmUDRmAANb_ja47aWj-Bt_NGQro5kj1xci0/exec';
 
-    // ตั้งค่าพิกัดจริงของแต่ละสาขา (Lat, Lng) และรัศมีที่อนุญาต (เมตร)
     const OFFICE_LOCATIONS = [
       { name: "สำนักงานใหญ่", lat: 13.62277, lng: 100.61573, radius: 200 },
       { name: "สาขารามอินทรา", lat: 13.84636, lng: 100.65528, radius: 200 }
@@ -368,7 +369,6 @@
       }
     }
 
-    // ถ่ายรูป + ย่อขนาดภาพ + ประทับลายน้ำ (ชื่อบริษัท + รหัสพนักงาน + วันที่-เวลา) เต็มทั่วทั้งรูป
     function takeSnapshot() {
       const video = document.getElementById('video');
       const canvas = document.getElementById('canvas');
@@ -569,22 +569,16 @@
                 finalLineText += "\n📝 หมายเหตุ: " + note;
               }
 
+              // ส่งเฉพาะข้อความสรุปรายงานตัวเข้าแชต LINE (แก้ปัญหาส่งรูปไม่ผ่าน)
               const msgs = [{ type: 'text', text: finalLineText }];
-
-              if (!isLeave && res.imageUrl) {
-                msgs.push({
-                  type: 'image',
-                  originalContentUrl: res.imageUrl,
-                  previewImageUrl: res.imageUrl
-                });
-              }
-
               await liff.sendMessages(msgs);
               liff.closeWindow();
               return;
             } catch (err) {
               alert("ส่งเข้าแชตไม่สำเร็จ: " + err.message);
             }
+          } else {
+            alert("บันทึกข้อมูลสำเร็จ! (หมายเหตุ: หากต้องการให้ส่งข้อความเข้าแชตอัตโนมัติ ต้องเปิดผ่านลิงก์ LIFF หรือ Rich Menu ในแอป LINE ครับ)");
           }
 
           document.getElementById('empId').value = "";
